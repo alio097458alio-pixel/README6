@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <title>THE BEST - تسجيل دخول الطالب</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-database-compat.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; }
+    body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(circle at top left, #141E30, #243B55); color: white; }
+    .login-box { background: rgba(0, 0, 0, 0.6); padding: 40px; border-radius: 20px;
+      box-shadow: 0 0 20px rgba(0, 255, 255, 0.2); text-align: center; width: 90%; max-width: 400px; }
+    .login-box h1 { font-size: 36px; margin-bottom: 10px; }
+    .login-box h2 { font-size: 20px; margin-bottom: 20px; }
+    .login-box input[type="text"] { padding: 14px; width: 100%; border-radius: 12px; border: none; outline: none;
+      font-size: 18px; text-align: center; background: #111; color: #fff; margin-bottom: 15px;
+      box-shadow: 0 0 10px rgba(0, 255, 255, 0.3); }
+    .login-box button { width: 100%; padding: 12px; font-size: 18px; border: none; border-radius: 8px;
+      background: linear-gradient(90deg, #00c6ff, #0072ff); color: white; cursor: pointer; transition: all 0.4s ease; margin-bottom: 12px; }
+    .login-box button:hover { transform: scale(1.05); box-shadow: 0 0 20px #00f5c4; }
+    .whatsapp-btn { background: linear-gradient(90deg, #25D366, #128C7E) !important; }
+    .whatsapp-btn:hover { box-shadow: 0 0 20px #25D366; }
+    #status { margin-top: 20px; font-size: 18px; }
+    .error { color: #ff4f4f; }
+    .success { color: #00f5c4; }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <h1>منصات تعليم الهاك</h1>
+    <h2> ادخل كود الدخول ولو معكش كلم الدمن👇 </h2>
+    <input type="text" id="codeInput" placeholder="CODE">
+    <button onclick="verifyCode()">تسجيل الدخول</button>
+    <button class="whatsapp-btn" onclick="openWhatsApp()">💬 تواصل عبر واتساب</button>
+    <p id="status"></p>
+  </div>
+
+  <script>
+    // Firebase Config
+    const firebaseConfig = {
+      apiKey: "AIzaSyBB_yZ_q7UAbM1-uaE-XoAy3g-tuyr14wo",
+      authDomain: "ali1-2ac52.firebaseapp.com",
+      databaseURL: "https://ali1-2ac52-default-rtdb.firebaseio.com/",
+      projectId: "ali1-2ac52",
+      storageBucket: "ali1-2ac52.appspot.com",
+      messagingSenderId: "868134603145",
+      appId: "1:868134603145:web:1a636838f18cf01feaf958"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    const deviceId = localStorage.getItem("deviceId") || generateDeviceId();
+    localStorage.setItem("deviceId", deviceId);
+
+    // Auto login عند فتح الصفحة
+    window.onload = function() {
+      const savedCode = localStorage.getItem("savedCode");
+      if (savedCode) {
+        autoLogin(savedCode);
+      }
+    };
+
+    function generateDeviceId() {
+      return 'xxxxxx'.replace(/x/g, () => Math.floor(Math.random() * 10));
+    }
+
+    // تسجيل تلقائي لو الكود صالح
+    function autoLogin(code) {
+      db.ref("codes").once("value", (snapshot) => {
+        snapshot.forEach((child) => {
+          const data = child.val();
+          if (data.code === code && data.deviceId === deviceId && data.expire > Date.now()) {
+            // حفظ وقت الانتهاء
+            localStorage.setItem("expireTime", data.expire);
+
+            if (window.Android && Android.openYyt) {
+              Android.openYyt();
+            } else {
+              alert("تم الدخول تلقائياً ✔");
+            }
+          }
+        });
+      });
+    }
+
+    // التحقق من الكود أول مرة
+    function verifyCode() {
+      const code = document.getElementById("codeInput").value.trim();
+      const status = document.getElementById("status");
+      status.textContent = "جارٍ التحقق...";
+      status.className = "";
+
+      db.ref("codes").once("value", (snapshot) => {
+        let found = false;
+        snapshot.forEach((child) => {
+          const data = child.val();
+          const key = child.key;
+
+          if (data.code === code) {
+            found = true;
+            const now = Date.now();
+
+            if (data.expire <= now) {
+              status.textContent = "⛔ الكود منتهي الصلاحية.";
+              status.className = "error";
+            } else if (data.deviceId && data.deviceId !== deviceId) {
+              status.textContent = "⚠ هذا الكود مفعل على جهاز آخر.";
+              status.className = "error";
+            } else {
+              status.textContent = "✅ تم تسجيل الدخول بنجاح!";
+              status.className = "success";
+
+              // ربط الكود بالجهاز
+              db.ref("codes/" + key).update({ deviceId: deviceId });
+
+              // حفظ الكود ووقت الانتهاء
+              localStorage.setItem("savedCode", code);
+              localStorage.setItem("expireTime", data.expire);
+
+              if (window.Android && Android.openYyt) {
+                Android.openYyt();
+              } else {
+                alert("تم الدخول (تجربة ويب).");
+              }
+            }
+          }
+        });
+
+        if (!found) {
+          status.textContent = "❌ الكود غير صحيح.";
+          status.className = "error";
+        }
+      });
+    }
+
+    // مراقبة انتهاء الصلاحية → تسجيل خروج تلقائي
+    setInterval(() => {
+      const expire = localStorage.getItem("expireTime");
+      if (expire && Date.now() > expire) {
+        alert("⛔ انتهت صلاحية الكود، سيتم تسجيل الخروج.");
+        localStorage.removeItem("savedCode");
+        localStorage.removeItem("expireTime");
+        location.reload(); // يرجع لصفحة تسجيل الدخول
+      }
+    }, 60000); // كل دقيقة
+
+    // فتح واتساب برسالة جاهزة
+    function openWhatsApp() {
+      const phone = "201152800730"; 
+      const message = encodeURIComponent("أرغب في شراء الكورس");
+      window.open(https://wa.me/${phone}?text=${message}, "_blank");
+    }
+  </script>
+</body>
+</html>
